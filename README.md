@@ -115,7 +115,7 @@ nextjs-antd-hotel-booking/
 
 ### Prerequisites
 - Node.js 20.9.0 or higher (Next.js 16 minimum)
-- pnpm (strictly enforced)
+- pnpm (the repo tracks `pnpm-lock.yaml` and ships no `package-lock.json`; `package.json` declares no `packageManager` pin)
 
 ### Installation
 ```bash
