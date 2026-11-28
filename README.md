@@ -31,7 +31,7 @@ Aura Cove Sanctuary is designed to reflect the digital presence of an ultra-luxu
 - **Print-Ready Itinerary Pass (`/booking/confirmation/[ref]`):** Digital guest voucher featuring itemized tax breakdowns (10% luxury resort service charge and 8% local occupancy tax) and media print stylesheets that strip navigation chrome.
 
 ### Staff Console & Front Office (`/admin/rooms`, `/admin/reservations`)
-- **Access Control Barrier:** Gated with an administrative passkey challenge (`auracove2026`) and session storage isolation.
+- **Access Control Barrier:** A demonstration-only passkey challenge with session-scoped storage isolation. This is a demo barrier, **not authentication** — see §8. Guest contact PII is masked before it reaches `localStorage` and masked again at render.
 - **Suite Inventory Matrix:** Horizontal-scrolling data table with inline base and weekend rate adjustments, live occupancy summaries, and operational status toggles (`AVAILABLE`, `OCCUPIED`, `RESERVED`, `MAINTENANCE`, `CLEANING`).
 - **Suite Management Modal:** Full CRUD modal validating room dimensions, occupancy rules, amenities, and showcase images via Zod schemas.
 - **Reservation Register:** Filterable ledger sorting stays by date overlap, guest name, and reservation status.
@@ -114,7 +114,7 @@ nextjs-antd-hotel-booking/
 ## 6. Getting Started
 
 ### Prerequisites
-- Node.js 20 or higher
+- Node.js 20.9.0 or higher (Next.js 16 minimum)
 - pnpm (strictly enforced)
 
 ### Installation
@@ -158,10 +158,20 @@ pnpm run verify:dev      # Development-mode deprecation gate (validates zero con
 
 ---
 
-## 8. Demonstration Credentials
+## 8. Demonstration Access (Not Authentication)
 
-- **Admin Passkey:** `auracove2026`
+> **Security posture:** this project is a client-only demonstration with no backend. The
+> staff console barrier is a **demo obstacle, not an authorization system** — it keeps
+> the console out of a guest's way during demos and keeps guest records out of casual
+> view, but it grants no real security. Every "staff" action runs in the browser and
+> every record lives in this browser's `localStorage`, so anyone can read, bypass, or
+> query the same data directly.
+
+- **Demonstration code:** shown on the console lock screen (it is public by design, not a credential). It is defined in `lib/utils/demoAccess.ts` and can be overridden at build time with the `NEXT_PUBLIC_DEMO_STAFF_PASSKEY` environment variable. The previously published demonstration passkey has been **retired**: it no longer unlocks anything and appears nowhere in the source or the compiled bundle.
+- **Rotation:** rotate the demo code via `NEXT_PUBLIC_DEMO_STAFF_PASSKEY` at build time. Because the barrier is client-side, any chosen value is readable in the bundle — rotate to keep the demo honest, not to gain security. If a retired value was ever mirrored into a deployment console, CI secret store, or live demo copy, rotating it there is an ops-console step outside this codebase.
+- **PII masking (localStorage):** guest contact details are masked before persistence (masked email/phone plus a non-reversible `guestId` fingerprint; names remain full for the name-keyed front-office register) and masked again at every render surface (register, folio drawer, itinerary pass).
 - **Admin Access URL:** `/admin/rooms` or select "Staff Console" in the top navigation.
+- **For production:** replace this barrier with real server-side authentication — verified credentials over HTTPS, an httpOnly session cookie, and role checks on every request — and move guest records out of browser storage entirely.
 
 ---
 

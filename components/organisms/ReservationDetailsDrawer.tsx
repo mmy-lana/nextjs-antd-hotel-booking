@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { Alert, App, Button, Descriptions, Drawer, Popconfirm } from 'antd';
-import { AmenityIcon } from '@/components/primitives/AmenityIcon';
 import {
   PaymentStatusBadge,
   ReservationStatusBadge,
   ROOM_STATUS_PRESENTATION,
 } from '@/components/primitives/StatusBadge';
 import type { AddonService, Reservation, Room } from '@/types/booking';
+import { maskEmail, maskPhone } from '@/lib/utils/storage';
 
 export interface ReservationDetailsDrawerProps {
   /** Drawer visibility. */
@@ -148,8 +148,11 @@ export function ReservationDetailsDrawer({
             colon={false}
             items={[
               { key: 'guest', label: 'Guest', children: `${reservation.guest.title} ${reservation.guest.firstName} ${reservation.guest.lastName}` },
-              { key: 'email', label: 'Email', children: reservation.guest.email },
-              { key: 'phone', label: 'Contact', children: reservation.guest.phone },
+              // SEC-002: contact PII is masked for shoulder-surfing protection; the
+              // same masks are applied at rest, so this is also idempotent for
+              // legacy payloads that still hold raw values.
+              { key: 'email', label: 'Email', children: maskEmail(reservation.guest.email) },
+              { key: 'phone', label: 'Contact', children: maskPhone(reservation.guest.phone) },
               {
                 key: 'arrival',
                 label: 'Arrival window',

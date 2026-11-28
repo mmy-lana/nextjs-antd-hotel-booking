@@ -4,7 +4,7 @@ import type { Room, Reservation, AddonService } from '@/types/booking';
 import { defaultRooms } from '@/lib/data/seedRooms';
 import { defaultAddons } from '@/lib/data/seedAddons';
 import { isDateRangeOverlapping } from '@/lib/utils/availability';
-import { STORAGE_KEYS, readInventorySnapshot, readRawValue } from '@/lib/utils/storage';
+import { STORAGE_KEYS, readInventorySnapshot, readRawValue, maskGuestContact } from '@/lib/utils/storage';
 
 /* -------------------------------------------------------------------------- */
 /* Cross-tab synchronisation                                                  */
@@ -66,7 +66,7 @@ function ensureSyncChannel(): BroadcastChannel | null {
   syncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
   syncChannel.onmessage = (event: MessageEvent<InventorySyncMessage>) => {
     const message = event.data;
-    if (!message || message.type !== 'INVENTORY_MUTATED' || message.origin === TAB_ID) {
+    if (message?.type !== 'INVENTORY_MUTATED' || message.origin === TAB_ID) {
       return;
     }
     if (message.revision <= lastAppliedRevision) {
@@ -115,6 +115,31 @@ export function subscribeToInventorySync(listener: InventorySyncListener): () =>
 }
 
 /**
+ * Waits until this tab's `localStorage` view reflects every write that a sibling tab
+ * committed before this call, then returns.
+ *
+ * Cross-tab visibility is eventually consistent: a sibling's `setItem` reaches this
+ * renderer through an asynchronous notification that can land *after* the
+ * BroadcastChannel message announcing the same commit. An authoritative read inside
+ * that window returns the pre-commit value — which is how two tabs could both pass
+ * the double-booking check despite the Web Lock. Yielding to the event loop lets the
+ * queued notifications drain; two consecutive equal reads confirm the view settled.
+ */
+async function freshenInventoryView(): Promise<void> {
+  let previous = readRawValue(STORAGE_KEYS.inventory);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    const current = readRawValue(STORAGE_KEYS.inventory);
+    if (current === previous) {
+      return;
+    }
+    previous = current;
+  }
+}
+
+/**
  * Runs `task` while holding a cross-tab exclusive lock.
  *
  * `localStorage` offers no compare-and-swap, so a plain read-then-write double-booking
@@ -126,10 +151,11 @@ export function subscribeToInventorySync(listener: InventorySyncListener): () =>
  * task unguarded, which still re-reads storage but cannot fully serialise the window.
  *
  * @param name lock name.
- * @param task critical section; kept synchronous so the return value is deterministic.
+ * @param task critical section; may await `freshenInventoryView` before its authoritative
+ *   read, so it returns a promise — the lock is held until that promise settles.
  * @returns whatever `task` returned.
  */
-async function runExclusively<T>(name: string, task: () => T): Promise<T> {
+async function runExclusively<T>(name: string, task: () => Promise<T> | T): Promise<T> {
   // Gated on a real browser: Web Locks exist to serialise *tabs*, which only exist in a
   // browser. Node also exposes a `navigator.locks` shim, and server rendering has no
   // concurrent tabs to race against, so both take the unguarded path.
@@ -221,9 +247,11 @@ export const useInventoryStore = create<InventoryState>()(
         // The conflict check and the write form one critical section: holding a Web Lock
         // is what stops a second tab from passing the same check and selling the same
         // nights between our read and our write.
-        runExclusively(COMMIT_LOCK_NAME, () => {
-          // Re-read the committed inventory rather than trusting in-memory state, which
-          // may predate a sibling tab's booking.
+        runExclusively(COMMIT_LOCK_NAME, async () => {
+          // Let any sibling commit that predates our lock acquisition reach this
+          // renderer, then re-read the committed inventory rather than trusting
+          // in-memory state, which may predate a sibling tab's booking.
+          await freshenInventoryView();
           const stored = readRawValue(STORAGE_KEYS.inventory);
           const currentReservations: Reservation[] =
             stored === null ? get().reservations : readInventorySnapshot().reservations;
@@ -258,13 +286,18 @@ export const useInventoryStore = create<InventoryState>()(
 
           const newRes: Reservation = {
             ...data,
+            // SEC-002 PII minimisation: the persisted guest record carries only the
+            // masked contact and the non-reversible guestId fingerprint — raw email and
+            // phone never reach localStorage. The fingerprint was derived from the raw
+            // email upstream (see `deriveGuestId`) before this mask is applied.
+            guest: maskGuestContact(data.guest),
             id: crypto.randomUUID(),
             bookingReference,
             createdAt: now,
             updatedAt: now,
           };
 
-          set((state) => ({
+          set((_state) => ({
             reservations: [newRes, ...currentReservations],
           }));
 
@@ -309,6 +342,10 @@ export const useInventoryStore = create<InventoryState>()(
  * deliberate: the actions broadcast, and broadcasting here would echo the message
  * straight back and spin between tabs.
  */
-subscribeToInventorySync(() => {
+subscribeToInventorySync(async () => {
+  // The broadcast can overtake the storage notification carrying the same commit, so
+  // wait for this tab's view to settle before reading — otherwise the snapshot is
+  // pre-commit and the persist write-back clobbers the sibling's reservation.
+  await freshenInventoryView();
   useInventoryStore.setState(readInventorySnapshot());
 });

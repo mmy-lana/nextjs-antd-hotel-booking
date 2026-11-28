@@ -253,6 +253,22 @@ h5 {
   min-height: var(--resort-touch-target);
 }
 
+/*
+ * Date pickers (A11Y-001).
+ *
+ * The picker wrapper rounds a pixel under the guideline and the inner text input
+ * only spans its line box, leaving a 250x25px target where a finger needs 44x44.
+ * The input carries the full finger-sized hit box, and the wrapper (doubled selector
+ * so it outranks the widget's own sizing) grows to contain it.
+ */
+.ant-picker .ant-picker-input input {
+  min-height: var(--resort-touch-target);
+}
+
+.ant-picker.ant-picker {
+  min-height: var(--resort-touch-target);
+}
+
 /* Focus ring — visible for keyboard users, never shown for pointer interaction. */
 :where(a, button, [role="button"], input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--resort-bronze);

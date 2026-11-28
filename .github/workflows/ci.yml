@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Lint · typecheck · verify (coverage) · build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (Biome)
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      # `verify:ui` drives headless Chrome against the production build served by
+      # `next start`, so the optimised build must exist before the verify chain runs.
+      - name: Production build
+        run: pnpm run build
+
+      # QA-002: the custom verify harnesses (typecheck + domain + ui + dev) adopted
+      # into CI under c8, emitting an lcov report for the domain surface.
+      - name: Verify chain with coverage (typecheck + domain + ui + dev)
+        run: pnpm run verify:coverage
+
+      - name: Upload coverage report (lcov)
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error

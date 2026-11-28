@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import { Button } from 'antd';
 import type { Room } from '@/types/booking';
@@ -78,6 +77,7 @@ export function RoomCard({
       }}
     >
       <div style={{ position: 'relative' }}>
+        {/* biome-ignore lint/performance/noImgElement: remote Unsplash hot-links are the documented image strategy (see next.config.ts) */}
         <img
           src={primaryImage?.url}
           alt={primaryImage?.altText ?? `${room.title} suite`}

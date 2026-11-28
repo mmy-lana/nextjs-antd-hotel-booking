@@ -48,7 +48,7 @@ async function deprecationWarnings() {
  */
 async function selectStayDates(page, arrivalIso, departureIso) {
   const arrival = dayjs(arrivalIso);
-  const departure = dayjs(departureIso);
+  const _departure = dayjs(departureIso);
   // The picker header renders `Oct2026` with no space, so the comparison must match that.
   const targetMonth = arrival.format('MMM') + arrival.format('YYYY');
 

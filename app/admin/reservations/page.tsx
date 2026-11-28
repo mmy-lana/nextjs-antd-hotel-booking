@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { App, Button, DatePicker, Empty, Input, Select, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -9,6 +9,7 @@ import { AdminConsoleShell, type ConsoleMetric } from '@/components/templates/Ad
 import { ReservationDetailsDrawer } from '@/components/organisms/ReservationDetailsDrawer';
 import { ReservationStatusBadge, PaymentStatusBadge } from '@/components/primitives/StatusBadge';
 import { isDateRangeOverlapping } from '@/lib/utils/availability';
+import { maskEmail } from '@/lib/utils/storage';
 import type { Reservation } from '@/types/booking';
 
 const { RangePicker } = DatePicker;
@@ -111,7 +112,8 @@ export default function AdminReservationsPage() {
           <span style={{ fontSize: 14 }}>
             {reservation.guest.firstName} {reservation.guest.lastName}
           </span>
-          <span style={{ fontSize: 12, color: 'var(--resort-stone)' }}>{reservation.guest.email}</span>
+          {/* SEC-002: contact PII is rendered masked (shoulder-surfing protection). */}
+          <span style={{ fontSize: 12, color: 'var(--resort-stone)' }}>{maskEmail(reservation.guest.email)}</span>
         </div>
       ),
     },
@@ -218,13 +220,14 @@ export default function AdminReservationsPage() {
           alignItems: 'flex-end',
         }}
       >
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the antd RangePicker child renders the labelled control */}
         <label style={{ flex: '1 1 240px', minWidth: 0 }}>
           <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
             Overlapping stay
           </span>
           <RangePicker
             value={window_}
-            onChange={(value) => setWindow(value && value[0] && value[1] ? [value[0], value[1]] : null)}
+            onChange={(value) => setWindow(value?.[0] && value?.[1] ? [value[0], value[1]] : null)}
             format="DD MMM YYYY"
             allowClear
             style={{ width: '100%' }}
@@ -232,6 +235,7 @@ export default function AdminReservationsPage() {
           />
         </label>
 
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the antd Input child renders the labelled control */}
         <label style={{ flex: '1 1 200px', minWidth: 0 }}>
           <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
             Guest or reference
@@ -245,6 +249,7 @@ export default function AdminReservationsPage() {
           />
         </label>
 
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: the antd Select child renders the labelled control */}
         <label style={{ flex: '0 1 200px', minWidth: 0 }}>
           <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
             Status

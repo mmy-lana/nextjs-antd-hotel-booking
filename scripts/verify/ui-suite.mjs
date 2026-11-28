@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { assertEqual, assertFalse, assertMatch, assertSame, assertTrue, report, runAsyncTests, suite, testAsync } from './harness.mjs';
 
-const GREEN = '\u001b[32m';
+const _GREEN = '\u001b[32m';
 const DIM = '\u001b[2m';
 const RESET = '\u001b[0m';
 import dayjs from 'dayjs';
@@ -20,6 +20,7 @@ import dayjs from 'dayjs';
 import { defaultRooms } from '@/lib/data/seedRooms';
 import { defaultAddons } from '@/lib/data/seedAddons';
 import { calculateReservationQuote } from '@/lib/utils/pricingEngine';
+import { DEMO_STAFF_PASSKEY } from '@/lib/utils/demoAccess';
 
 import { launchHeadlessChrome, closeAllPages, openPage, resolveChromeBinary } from './headless-chrome.mjs';
 import { startNextServer } from './next-server.mjs';
@@ -120,7 +121,7 @@ async function checkPage(run, { label, allowStatuses = [] }) {
  */
 async function selectStayDates(page, arrivalIso, departureIso) {
   const arrival = dayjs(arrivalIso);
-  const departure = dayjs(departureIso);
+  const _departure = dayjs(departureIso);
   // The picker header renders `Oct2026` with no space, so the comparison must match that.
   const targetMonth = arrival.format('MMM') + arrival.format('YYYY');
 
@@ -1023,6 +1024,8 @@ try {
         taxes: reservation.pricing.taxesTotal,
         addonTotal: reservation.pricing.addonsSubtotal,
         guestId: reservation.guest.guestId,
+        email: reservation.guest.email,
+        phone: reservation.guest.phone,
       } : null;
     `);
 
@@ -1034,6 +1037,9 @@ try {
     assertSame(stored.taxes, 907, 'service charge and occupancy tax are itemised separately');
     assertSame(stored.addonTotal, 510, 'the two nightly spa passes are captured at $510');
     assertMatch(stored.guestId, /^guest-[0-9a-f]{8}$/, 'a returning-guest fingerprint is stored');
+    // SEC-002: raw contact PII must never reach localStorage — only masked forms.
+    assertSame(stored.email, 'a******l@example.com', 'the guest email is masked before it reaches localStorage');
+    assertSame(stored.phone, '+* *** **42', 'the guest phone is masked before it reaches localStorage');
   });
 
   testAsync('the drawer reports a conflict when the dates are already reserved', async () => {
@@ -1289,6 +1295,12 @@ try {
     assertTrue(register.length >= 1, 'the register lists at least one itinerary');
     assertMatch(register[0].reference, /^RES-[0-9A-F]{10}$/, 'the reference column is rendered');
     assertMatch(register[0].text, /Amelia Hartwell/, 'the guest name is rendered');
+    // SEC-002: contact PII renders masked even though the name stays operational.
+    assertMatch(register[0].text, /a\*+l@example\.com/, 'the register renders the masked contact');
+    assertFalse(
+      register[0].text.includes('amelia.hartwell@example.com'),
+      'the raw guest email is never rendered',
+    );
 
     const grandTotal = await page.evaluate(`
       const raw = window.localStorage.getItem('resort-inventory-storage');
@@ -1746,7 +1758,7 @@ try {
       'a rejected passkey does not open a session',
     );
 
-    await page.type('[data-testid="admin-passkey"]', 'auracove2026');
+    await page.type('[data-testid="admin-passkey"]', DEMO_STAFF_PASSKEY);
     await page.click('[data-testid="admin-authorize"]');
     await page.waitForSelector('[data-testid="room-inventory-table"]', { timeout: 15_000 });
     await page.settle();
@@ -1967,7 +1979,7 @@ try {
       'a rejected passkey does not open a session',
     );
 
-    await page.type('[data-testid="admin-passkey"]', 'auracove2026');
+    await page.type('[data-testid="admin-passkey"]', DEMO_STAFF_PASSKEY);
     await page.click('[data-testid="admin-authorize"]');
     await page.waitForSelector('[data-testid="room-inventory-table"]', { timeout: 15_000 });
     await page.settle();

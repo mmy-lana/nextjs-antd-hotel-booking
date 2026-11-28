@@ -1,4 +1,4 @@
-import type { AddonService, Reservation, Room } from '@/types/booking';
+import type { AddonService, GuestDetails, Reservation, Room } from '@/types/booking';
 
 /**
  * Browser-local persistence layer.
@@ -178,6 +178,20 @@ export function maskPhone(phone: string): string {
   const visibleTail = trimmed.slice(-2);
   const leading = trimmed.slice(0, trimmed.length - 2);
   return leading.replace(/[0-9]/g, '*') + visibleTail;
+}
+
+/**
+ * Returns a guest record whose contact half (email, phone) is masked.
+ *
+ * SEC-002 PII minimisation: raw contact details must never reach localStorage. The
+ * store persists only the masked contact plus the non-reversible `guestId` fingerprint
+ * (see `deriveGuestId`), which is derived from the raw email *before* masking so
+ * returning-guest matching keeps working. Guest names are kept in full because the
+ * front-office register is a name-keyed operational ledger. Both masks are idempotent,
+ * so rendering a stored record through the same helpers cannot widen a mask.
+ */
+export function maskGuestContact<T extends Pick<GuestDetails, 'email' | 'phone'>>(guest: T): T {
+  return { ...guest, email: maskEmail(guest.email), phone: maskPhone(guest.phone) };
 }
 
 /**

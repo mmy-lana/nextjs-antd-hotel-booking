@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { App, Button, InputNumber, Popconfirm, Select, Table, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
@@ -76,6 +76,7 @@ export function RoomInventoryTable({
     message.success({ content: `${room.roomNumber} rate updated`, duration: 2 });
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: render-scoped commitRate omitted on purpose (identity would defeat the memo); rooms kept to re-key columns on inventory edits
   const columns: TableColumnsType<Room> = useMemo(
     () => [
       {

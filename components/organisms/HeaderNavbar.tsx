@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CloseOutlined, MenuOutlined } from '@ant-design/icons';
@@ -50,6 +50,7 @@ export function HeaderNavbar({ items = DEFAULT_NAV_ITEMS, className }: HeaderNav
   }, []);
 
   // Any navigation closes the drawer, including in-app anchor jumps.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the deliberate trigger (close drawer on every navigation), not a used value
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);

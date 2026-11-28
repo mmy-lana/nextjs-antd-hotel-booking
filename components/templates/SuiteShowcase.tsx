@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Breadcrumb, Button, Carousel, Col, Empty, Grid, Layout, Row, Spin } from 'antd';
 import { useInventoryStore } from '@/lib/store/inventoryStore';
@@ -153,6 +153,7 @@ export function SuiteShowcase({ slug, initialRoom }: SuiteShowcaseProps) {
               <div data-testid="suite-gallery" className="suite-gallery">
                 {room.images.map((image) => (
                   <figure key={image.id} style={{ margin: '0 0 12px' }}>
+                    {/* biome-ignore lint/performance/noImgElement: remote Unsplash hot-links are the documented image strategy (see next.config.ts) */}
                     <img
                       src={image.url}
                       alt={image.altText}
@@ -178,6 +179,7 @@ export function SuiteShowcase({ slug, initialRoom }: SuiteShowcaseProps) {
                 <Carousel dots autoplay={false} className="suite-gallery">
                   {room.images.map((image) => (
                     <figure key={image.id} style={{ margin: 0 }}>
+                      {/* biome-ignore lint/performance/noImgElement: remote Unsplash hot-links are the documented image strategy (see next.config.ts) */}
                       <img
                         src={image.url}
                         alt={image.altText}
@@ -294,6 +296,7 @@ export function SuiteShowcase({ slug, initialRoom }: SuiteShowcaseProps) {
                           background: 'var(--resort-paper)',
                         }}
                       >
+                        {/* biome-ignore lint/performance/noImgElement: remote Unsplash hot-links are the documented image strategy (see next.config.ts) */}
                         <img
                           src={candidate.images[0]?.url}
                           alt={candidate.images[0]?.altText ?? candidate.title}

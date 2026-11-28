@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Input, Typography } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
+
+import { DEMO_STAFF_PASSKEY } from '@/lib/utils/demoAccess';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -10,16 +12,16 @@ const { Title, Text, Paragraph } = Typography;
 const ADMIN_SESSION_KEY = 'aura_cove_staff_session';
 
 /**
- * Demo staff passkey for the front-office console.
- *
- * This is a **demonstration gate, not an authentication system**. The value ships in
- * the client bundle and the inventory it protects lives in this browser's localStorage,
- * so anyone can read it, bypass it, or query the same data directly. It exists to keep
- * the console out of a guest's way and to keep guest PII out of casual view during a
- * demo. A production deployment must replace it with a real server-side session
- * (verified credentials over HTTPS, httpOnly cookie, role checks on every request).
+ * The barrier is a **demonstration gate, not an authentication system**. The demo code
+ * comes from `lib/utils/demoAccess.ts` (rotated; overridable at build time via
+ * `NEXT_PUBLIC_DEMO_STAFF_PASSKEY`), ships in the client bundle, and is shown on the
+ * lock screen on purpose. The inventory it "protects" lives in this browser's
+ * localStorage, so anyone can read it, bypass it, or query the same data directly. It
+ * exists to keep the console out of a guest's way and to keep guest PII out of casual
+ * view during a demo. A production deployment must replace it with a real server-side
+ * session (verified credentials over HTTPS, httpOnly cookie, role checks on every
+ * request) — see README §8.
  */
-const DEFAULT_STAFF_PASSKEY = 'auracove2026';
 
 export interface AdminAuthGuardProps {
   /** Console surface protected by the gate. */
@@ -44,7 +46,7 @@ export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
   }, []);
 
   const handleLogin = useCallback(() => {
-    if (passkey.trim() === DEFAULT_STAFF_PASSKEY) {
+    if (passkey.trim() === DEMO_STAFF_PASSKEY) {
       sessionStorage.setItem(ADMIN_SESSION_KEY, 'active');
       setAuthenticated(true);
       setError(false);
@@ -97,6 +99,15 @@ export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
             </Paragraph>
           </div>
 
+          <Alert
+            type="info"
+            showIcon
+            title="Demonstration barrier — not authentication"
+            description="This gate is a demo obstacle only: records live in this browser's localStorage and every staff action runs on the client. A production deployment needs real server-side authentication."
+            style={{ marginBottom: 16 }}
+            data-testid="admin-demo-notice"
+          />
+
           {error ? (
             <Alert
               type="error"
@@ -136,7 +147,7 @@ export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
               color: 'var(--resort-stone)',
             }}
           >
-            Demo passkey: {DEFAULT_STAFF_PASSKEY}
+            Demonstration code (public, not a secret): {DEMO_STAFF_PASSKEY}
           </Text>
         </Card>
       </div>
@@ -145,6 +156,22 @@ export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
 
   return (
     <div data-testid="admin-authenticated">
+      <div
+        className="no-print"
+        style={{
+          margin: '8px 24px 0',
+          padding: '8px 12px',
+          borderRadius: 'var(--resort-radius-sm)',
+          border: '1px solid var(--resort-bronze)',
+          background: 'rgba(178, 138, 98, 0.1)',
+          fontSize: 12,
+          color: 'var(--resort-taupe)',
+        }}
+        data-testid="admin-demo-banner"
+      >
+        Demonstration console — guest records are stored in this browser only and the lock screen is
+        a demo barrier, not authentication.
+      </div>
       <div
         className="no-print"
         style={{

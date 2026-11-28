@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { MinusOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
 import { Button, DatePicker, Grid, Popover } from 'antd';
@@ -147,6 +147,7 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
   const resetFilters = useBookingStore((state) => state.resetFilters);
 
   const [guestPanelOpen, setGuestPanelOpen] = useState(false);
+  const rangePickerRef = useRef<HTMLDivElement | null>(null);
 
   const useSplitPickers = screens.xs === true;
   const today = useMemo(() => dayjs().startOf('day'), []);
@@ -158,6 +159,22 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
 
   const checkInValue = rangeValue ? rangeValue[0] : null;
   const checkOutValue = rangeValue ? rangeValue[1] : null;
+
+  /**
+   * REG-002: the unified RangePicker renders two bare inputs and forwards unknown
+   * props to both of them, so one `aria-label` names the start and end field
+   * identically while the placeholders are the only per-field hint. Name the two
+   * inputs individually once they are mounted; the effect runs after every render
+   * because antd recreates the nodes when the popup toggles.
+   */
+  useEffect(() => {
+    const inputs = rangePickerRef.current?.querySelectorAll('input');
+    if (!inputs || inputs.length < 2) {
+      return;
+    }
+    inputs[0]?.setAttribute('aria-label', 'Check-in date');
+    inputs[1]?.setAttribute('aria-label', 'Check-out date');
+  });
 
   const disablePast = useCallback((current: Dayjs) => current < today, [today]);
   const disableBeforeCheckIn = useCallback(
@@ -174,7 +191,7 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
       const previousCheckOut = checkOutValue;
       setDateRange([
         value,
-        previousCheckOut && previousCheckOut.isAfter(value)
+        previousCheckOut?.isAfter(value)
           ? previousCheckOut
           : value.add(1, 'day'),
       ]);
@@ -266,6 +283,7 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
     >
       {useSplitPickers ? (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, flex: '1 1 220px', minWidth: 0 }}>
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the antd DatePicker child renders the labelled control */}
           <label style={{ display: 'block' }}>
             <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
               Check-in
@@ -282,6 +300,7 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
             />
           </label>
 
+          {/* biome-ignore lint/a11y/noLabelWithoutControl: the antd DatePicker child renders the labelled control */}
           <label style={{ display: 'block' }}>
             <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
               Check-out
@@ -299,7 +318,7 @@ export function DateGuestFilterBar({ className, showHint = true }: DateGuestFilt
           </label>
         </div>
       ) : (
-        <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+        <div style={{ flex: '1 1 320px', minWidth: 0 }} ref={rangePickerRef}>
           <span className="resort-eyebrow resort-eyebrow--muted" style={{ display: 'block', marginBottom: 6 }}>
             Stay
           </span>

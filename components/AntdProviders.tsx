@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import enUS from 'antd/locale/en_US';
@@ -9,7 +9,7 @@ import 'dayjs/locale/en';
 import { luxuryResortTheme } from '@/lib/theme/themeConfig';
 
 export interface AntdProvidersProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 /**

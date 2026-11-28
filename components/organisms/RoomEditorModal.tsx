@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Button, Form, Input, InputNumber, Modal, Select } from 'antd';
 import type { FormInstance } from 'antd/es/form';
 import { PlusOutlined } from '@ant-design/icons';

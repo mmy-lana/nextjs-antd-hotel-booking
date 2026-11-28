@@ -17,7 +17,7 @@ import { attachWindow, detachWindow, installMemoryStorage, resetMemoryStorage } 
 
 import { defaultRooms } from '@/lib/data/seedRooms';
 import { defaultAddons } from '@/lib/data/seedAddons';
-import { calculateReservationQuote, InvalidStayRangeError } from '@/lib/utils/pricingEngine';
+import { calculateReservationQuote, } from '@/lib/utils/pricingEngine';
 import {
   checkOccupancyCapacity,
   checkRoomAvailability,

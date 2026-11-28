@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo } from 'react';
-import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
+import { useMemo } from 'react';
 import type { AddonService } from '@/types/booking';
 import { CounterStepper } from '@/components/molecules/DateGuestFilterBar';
 
@@ -79,26 +78,6 @@ export function AddonSelector({
   disabled = false,
   className,
 }: AddonSelectorProps) {
-  const handleDecrement = useCallback(
-    (addon: AddonService) => {
-      const current = selections[addon.id] ?? 0;
-      if (current <= 1) {
-        onChange(addon.id, 0);
-        return;
-      }
-      onChange(addon.id, current - 1);
-    },
-    [onChange, selections],
-  );
-
-  const handleIncrement = useCallback(
-    (addon: AddonService) => {
-      const current = selections[addon.id] ?? 0;
-      onChange(addon.id, Math.min(maxQuantity, current + 1));
-    },
-    [maxQuantity, onChange, selections],
-  );
-
   const totals = useMemo(() => {
     return addons.reduce((sum, addon) => {
       return sum + calculateAddonLinePrice(addon, selections[addon.id] ?? 0, totalNights);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dayjs from 'dayjs';
 import { Alert, Button, Empty, Layout, Spin } from 'antd';
@@ -8,7 +8,7 @@ import { PrinterOutlined } from '@ant-design/icons';
 import { useInventoryStore } from '@/lib/store/inventoryStore';
 import { defaultRooms } from '@/lib/data/seedRooms';
 import { defaultAddons } from '@/lib/data/seedAddons';
-import { seedInventoryStorage, deriveGuestId } from '@/lib/utils/storage';
+import { seedInventoryStorage, deriveGuestId, maskEmail, maskPhone } from '@/lib/utils/storage';
 import { HeaderNavbar } from '@/components/organisms/HeaderNavbar';
 import { SectionHeader } from '@/components/primitives/SectionHeader';
 import { PaymentStatusBadge, ReservationStatusBadge } from '@/components/primitives/StatusBadge';
@@ -204,8 +204,9 @@ export function ItineraryPass({ reference }: ItineraryPassProps) {
               }}
             >
               {[
-                ['Email', reservation.guest.email],
-                ['Contact', reservation.guest.phone],
+                // SEC-002: contact PII is shown masked on the shared/printable voucher.
+                ['Email', maskEmail(reservation.guest.email)],
+                ['Contact', maskPhone(reservation.guest.phone)],
                 ['Arrival window', reservation.guest.estimatedArrivalTime ?? 'Not specified'],
                 [
                   'Party',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { Alert, App, Button, DatePicker, Drawer, Form, Grid, Input, Select, Steps } from 'antd';
 import type { FormInstance, Rule } from 'antd/es/form';
@@ -9,7 +9,7 @@ import { useBookingStore } from '@/lib/store/bookingStore';
 import { calculateReservationQuote } from '@/lib/utils/pricingEngine';
 import { checkOccupancyCapacity, checkRoomAvailability, isValidStayRange } from '@/lib/utils/availability';
 import { deriveGuestId } from '@/lib/utils/storage';
-import { GuestDetailsSchema, ReservationSubmissionSchema, zodIssuesToFieldErrors } from '@/schemas/validation';
+import { ReservationSubmissionSchema, zodIssuesToFieldErrors } from '@/schemas/validation';
 import { AddonSelector, type AddonSelectionMap } from '@/components/molecules/AddonSelector';
 import { CounterStepper } from '@/components/molecules/DateGuestFilterBar';
 import { LuxuryPriceTag } from '@/components/primitives/LuxuryPriceTag';
@@ -125,6 +125,7 @@ export function BookingDrawer({ open, room, onClose, onReserved }: BookingDrawer
   const [submitting, setSubmitting] = useState(false);
 
   // Seed the flow from the active search session whenever a new suite is opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: room?.id deliberately re-seeds the form when switching suites mid-flow
   useEffect(() => {
     if (!open) {
       return;
@@ -211,7 +212,7 @@ export function BookingDrawer({ open, room, onClose, onReserved }: BookingDrawer
       if (!value) {
         return null;
       }
-      if (!current || !current.isAfter(value)) {
+      if (!current?.isAfter(value)) {
         return value.add(1, 'day');
       }
       return current;
@@ -405,6 +406,7 @@ export function BookingDrawer({ open, room, onClose, onReserved }: BookingDrawer
                 format="DD MMM YYYY"
                 allowClear={false}
                 style={{ width: '100%', height: 44 }}
+                aria-label="Arrival date"
                 data-testid="booking-check-in"
               />
             </Form.Item>
@@ -416,6 +418,7 @@ export function BookingDrawer({ open, room, onClose, onReserved }: BookingDrawer
                 format="DD MMM YYYY"
                 allowClear={false}
                 style={{ width: '100%', height: 44 }}
+                aria-label="Departure date"
                 data-testid="booking-check-out"
               />
             </Form.Item>
