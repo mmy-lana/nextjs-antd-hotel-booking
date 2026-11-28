@@ -334,6 +334,80 @@ export class HeadlessPage {
     await sleep(ms);
   }
 
+  /**
+   * Waits until the document is hydrated and has stopped re-rendering.
+   *
+   * The App Router ships server-rendered markup that the client bundle then takes over.
+   * Every responsive decision in the app is made client-side — `Grid.useBreakpoint()`
+   * in the filter bar starts with an empty match and resolves after mount — so a
+   * document read before hydration reports the *server* branch of those decisions
+   * (`data-picker-mode="range"` at 1440px and at 390px alike) and a click dispatched
+   * before hydration reaches markup with no React listener and is silently dropped.
+   *
+   * React stamps `__reactFiber$…`/`__reactProps$…` onto each host instance it hydrates,
+   * which is a dependency-free "the app is interactive" signal; the MutationObserver
+   * quiet window afterwards lets the effect-driven renders that hydration schedules
+   * (breakpoint resolution, store rehydration, lazy popups) land before a caller
+   * measures anything. The window is bounded so a page that keeps animating its DOM
+   * still returns rather than stalling the suite.
+   *
+   * @param {object} [options]
+   * @param {number} [options.timeout] milliseconds to wait for hydration itself.
+   * @param {number} [options.quietMs] mutation-free window that counts as settled.
+   * @param {number} [options.quietCapMs] upper bound on the settling wait.
+   * @returns {Promise<void>} resolves once the document is interactive and quiet.
+   * @throws {Error} when the document never hydrates.
+   */
+  async waitForHydration({ timeout = 15_000, quietMs = 200, quietCapMs = 2_500 } = {}) {
+    const hydrationDeadline = Date.now() + timeout;
+    let hydrated = false;
+    while (Date.now() < hydrationDeadline) {
+      hydrated = await this.evaluate(`
+        const stamped = (node) => Boolean(node) && Object.keys(node).some(
+          (key) => key.startsWith('__reactFiber$') || key.startsWith('__reactProps$'),
+        );
+        const candidates = [...document.querySelectorAll('[data-testid]')].slice(0, 6);
+        if (candidates.length === 0 && document.body?.firstElementChild) {
+          candidates.push(document.body.firstElementChild);
+        }
+        return candidates.length > 0 && candidates.every(stamped);
+      `);
+      if (hydrated) {
+        break;
+      }
+      await sleep(50);
+    }
+
+    if (!hydrated) {
+      throw new Error('Timed out waiting for the document to hydrate');
+    }
+
+    const quietDeadline = Date.now() + quietCapMs;
+    while (Date.now() < quietDeadline) {
+      const mutated = await this.evaluate(`
+        return new Promise((resolve) => {
+          let mutated = false;
+          const observer = new MutationObserver((records) => {
+            if (records.length > 0) { mutated = true; }
+          });
+          observer.observe(document.documentElement, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(mutated);
+          }, ${quietMs});
+        });
+      `);
+      if (!mutated) {
+        return;
+      }
+    }
+  }
+
   /** Clears the captured console and error buffers. */
   resetDiagnostics() {
     this.consoleEntries = [];
@@ -401,7 +475,13 @@ export class HeadlessPage {
   }
 
   /**
-   * Navigates and resolves once the load event has fired.
+   * Navigates and resolves once the load event has fired and the page is interactive.
+   *
+   * The load event alone is not a usable readiness signal for this app: the production
+   * bundle hydrates afterwards, and until it does every client-side decision (responsive
+   * breakpoints, store rehydration, interactive controls) is still frozen at its
+   * server-rendered value. `waitForHydration` closes that window so an assertion can
+   * measure the document the user actually interacts with.
    *
    * The load watchdog is always cleared, including on failure, so a stalled navigation
    * can never surface later as an unhandled rejection after the suite has moved on.
@@ -424,6 +504,7 @@ export class HeadlessPage {
     try {
       await this.send('Page.navigate', { url });
       await loaded;
+      await this.waitForHydration();
     } catch (error) {
       clearTimeout(timer);
       off();
@@ -552,28 +633,56 @@ export class HeadlessPage {
     await sleep(80);
   }
 
+  /**
+   * Resolves a hit-tested click point for the first match.
+   *
+   * A box is only usable when its centre is inside the viewport *and* the topmost node
+   * under that point belongs to the target: off-screen coordinates are delivered to the
+   * document element, and a control that something else covers cannot be clicked at all.
+   *
+   * @returns {Promise<{x: number, y: number} | null>} the click point, or `null` when the
+   *   element is absent, boxless, off-screen or covered.
+   */
+  hitPointOf(selector) {
+    return this.evaluate(`
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) { return null; }
+      const rect = node.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) { return null; }
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) { return null; }
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !(hit === node || node.contains(hit))) { return null; }
+      return { x, y };
+    `);
+  }
+
   /** Clicks the first match with real trusted mouse events. */
   async click(selector, { timeout = DEFAULT_TIMEOUT_MS } = {}) {
     await this.waitForSelector(selector, { timeout, visible: true });
-    await this.scrollIntoView(selector);
 
     // A responsive control can be swapped out by React between the scroll and the
-    // measurement (breakpoint resolution, hydration), so poll for a settled box.
-    let box = null;
-    const settleDeadline = Date.now() + 3_000;
+    // measurement (breakpoint resolution, hydration), and the document keeps growing
+    // while Ant Design's injected styles and the hot-linked room photography land. A box
+    // measured before that growth settles can sit outside the viewport by the time the
+    // events are dispatched, and Chrome then hands the click to the document element —
+    // a silently dropped interaction. Re-scroll and re-measure until the centre really
+    // hit-tests onto the control.
+    let point = null;
+    const settleDeadline = Date.now() + Math.min(timeout, 5_000);
     while (Date.now() < settleDeadline) {
-      const candidate = await this.boxOf(selector);
-      if (candidate && candidate.width > 0 && candidate.height > 0) {
-        box = candidate;
+      await this.scrollIntoView(selector);
+      point = await this.hitPointOf(selector);
+      if (point) {
         break;
       }
       await sleep(120);
     }
-    if (!box) {
+    if (!point) {
       throw new Error(`Element never became clickable: ${selector}`);
     }
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
+    const { x, y } = point;
 
     await this.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, buttons: 0 });
     await this.send('Input.dispatchMouseEvent', {
